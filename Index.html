@@ -20,6 +20,7 @@ body {
 }
 
 .container {
+    width: 100%;
     max-width: 1100px;
     margin: auto;
 }
@@ -39,21 +40,22 @@ body {
 
 .header p {
     margin: 0;
-    opacity: 0.9;
+    opacity: .9;
 }
 
 .summary {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 12px;
     margin-bottom: 20px;
 }
 
 .stat {
-    flex: 1;
     background: white;
     padding: 18px;
     border-radius: 12px;
     box-shadow: 0 2px 8px #00000008;
+    min-width: 0;
 }
 
 .stat h2 {
@@ -73,6 +75,7 @@ body {
     padding: 18px;
     border-radius: 12px;
     box-shadow: 0 2px 8px #00000008;
+    min-width: 0;
 }
 
 .table-header {
@@ -95,10 +98,16 @@ button {
     padding: 10px 16px;
     border-radius: 8px;
     cursor: pointer;
+    font-size: 14px;
 }
 
 button:hover {
     background: #1d4ed8;
+}
+
+button:disabled {
+    opacity: .6;
+    cursor: wait;
 }
 
 .table-scroll {
@@ -127,6 +136,7 @@ th {
 }
 
 .status {
+    display: inline-block;
     padding: 5px 10px;
     border-radius: 20px;
     font-size: 12px;
@@ -143,6 +153,11 @@ th {
     color: #166534;
 }
 
+.other-status {
+    background: #e2e8f0;
+    color: #334155;
+}
+
 .error {
     display: none;
     margin-top: 18px;
@@ -151,6 +166,10 @@ th {
     background: #fee2e2;
     color: #991b1b;
     overflow-wrap: anywhere;
+}
+
+.error p {
+    margin-bottom: 0;
 }
 
 .loading, .empty {
@@ -205,10 +224,11 @@ th {
 
     <div class="header">
         <h1>🏆 Sport Equipment Borrow</h1>
-        <p>ระบบแสดงรายการยืม-คืนอุปกรณ์กีฬา</p>
+        <p>ระบบจัดการข้อมูลยืม-คืนอุปกรณ์กีฬา</p>
     </div>
 
     <div class="summary">
+
         <div class="stat">
             <h2 id="total">0</h2>
             <p>รายการทั้งหมด</p>
@@ -223,16 +243,20 @@ th {
             <h2 id="returned">0</h2>
             <p>คืนแล้ว</p>
         </div>
+
     </div>
 
     <div class="table-box">
 
         <div class="table-header">
             <h2>รายการอุปกรณ์กีฬา</h2>
-            <button onclick="loadData()">↻ Refresh</button>
+            <button id="refreshBtn" onclick="loadData()">
+                ↻ Refresh
+            </button>
         </div>
 
         <div class="table-scroll">
+
             <table>
                 <thead>
                     <tr>
@@ -252,12 +276,13 @@ th {
                     </tr>
                 </tbody>
             </table>
+
         </div>
 
     </div>
 
     <div id="errorPanel" class="error">
-        <strong>⚠️ Error</strong>
+        <strong>⚠️ Supabase Error</strong>
         <p id="errorMessage"></p>
     </div>
 
@@ -265,21 +290,34 @@ th {
 
 <script>
 
+// ==================================
 // SUPABASE CONFIGURATION
+// ==================================
+
 const SUPABASE_URL =
-    "https://acfmmjiizlsuwpjqiosw.supabase.co";
+    "https://mutdyaqymshdlhhucwhz.supabase.co";
 
 const SUPABASE_KEY =
-    "ใส่_PUBLIC_ANON_หรือ_PUBLISHABLE_KEY_ตรงนี้";
+    "sb_publishable_L1-6GdTit80Xt7BB2DDOGg_O_jNFn1-";
 
-// FETCH DATA
+const API_URL =
+    `${SUPABASE_URL}/rest/v1/borrow?select=id,item,borrower,status,created_at&order=id.asc`;
+
+
+// ==================================
+// LOAD DATA
+// ==================================
+
 async function loadData() {
 
     const tbody = document.getElementById("tableBody");
     const errorPanel = document.getElementById("errorPanel");
     const errorMessage = document.getElementById("errorMessage");
+    const refreshBtn = document.getElementById("refreshBtn");
 
     errorPanel.style.display = "none";
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = "Loading...";
 
     tbody.innerHTML = `
         <tr>
@@ -291,29 +329,32 @@ async function loadData() {
 
     try {
 
-        const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/borrow?select=id,item,borrower,status,created_at&order=id.asc`,
-            {
-                method: "GET",
-                headers: {
-                    "apikey": SUPABASE_KEY,
-                    "Authorization": `Bearer ${SUPABASE_KEY}`,
-                    "Content-Type": "application/json"
-                }
+        const response = await fetch(API_URL, {
+
+            method: "GET",
+
+            headers: {
+                "apikey": SUPABASE_KEY,
+                "Authorization": `Bearer ${SUPABASE_KEY}`,
+                "Content-Type": "application/json"
             }
-        );
+
+        });
 
         const data = await response.json();
 
         if (!response.ok) {
+
             throw new Error(
-                data.message || data.msg ||
+                data.message ||
+                data.msg ||
                 JSON.stringify(data)
             );
+
         }
 
         if (!Array.isArray(data)) {
-            throw new Error("ข้อมูลที่ได้รับไม่ใช่ Array");
+            throw new Error("รูปแบบข้อมูลไม่ถูกต้อง");
         }
 
         renderTable(data);
@@ -332,10 +373,21 @@ async function loadData() {
 
         errorPanel.style.display = "block";
         errorMessage.textContent = error.message;
+
+    } finally {
+
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "↻ Refresh";
+
     }
+
 }
 
-// DISPLAY TABLE
+
+// ==================================
+// RENDER TABLE
+// ==================================
+
 function renderTable(data) {
 
     const tbody = document.getElementById("tableBody");
@@ -344,30 +396,35 @@ function renderTable(data) {
         data.length;
 
     document.getElementById("borrowing").textContent =
-        data.filter(x => x.status === "ยืมอยู่").length;
+        data.filter(row => row.status === "ยืมอยู่").length;
 
     document.getElementById("returned").textContent =
-        data.filter(x => x.status === "คืนแล้ว").length;
+        data.filter(row => row.status === "คืนแล้ว").length;
 
     if (data.length === 0) {
+
         tbody.innerHTML = `
             <tr>
                 <td colspan="5" class="empty">
-                    ไม่มีข้อมูลในตาราง
+                    ไม่มีข้อมูลในตาราง borrow
                 </td>
             </tr>
         `;
+
         return;
     }
 
     tbody.innerHTML = data.map(row => {
 
-        const statusClass =
-            row.status === "ยืมอยู่"
-            ? "borrowing"
-            : row.status === "คืนแล้ว"
-            ? "returned"
-            : "";
+        let statusClass = "other-status";
+
+        if (row.status === "ยืมอยู่") {
+            statusClass = "borrowing";
+        }
+
+        if (row.status === "คืนแล้ว") {
+            statusClass = "returned";
+        }
 
         const date = row.created_at
             ? new Date(row.created_at).toLocaleString("th-TH")
@@ -378,30 +435,45 @@ function renderTable(data) {
                 <td>${escapeHTML(row.id)}</td>
                 <td>${escapeHTML(row.item)}</td>
                 <td>${escapeHTML(row.borrower)}</td>
+
                 <td>
                     <span class="status ${statusClass}">
                         ${escapeHTML(row.status)}
                     </span>
                 </td>
+
                 <td>${escapeHTML(date)}</td>
             </tr>
         `;
 
     }).join("");
+
 }
 
-// PREVENT HTML INJECTION
+
+// ==================================
+// HTML SECURITY
+// ==================================
+
 function escapeHTML(value) {
+
     return String(value ?? "").replace(/[&<>"']/g, char => ({
+
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
         '"': "&quot;",
         "'": "&#39;"
+
     })[char]);
+
 }
 
-// INITIAL LOAD
+
+// ==================================
+// START APPLICATION
+// ==================================
+
 loadData();
 
 </script>
